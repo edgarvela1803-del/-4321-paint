@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>4321 Paint</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5f7;color:#202124;font-family:system-ui,Arial,sans-serif}
+header{background:white;padding:14px 18px;box-shadow:0 2px 8px #0001;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:0}small{color:#666}.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px;background:white;margin:12px;border-radius:14px}
+button,select,input{font:inherit}button{border:1px solid #ddd;background:#fff;border-radius:9px;padding:9px 12px}button.active{background:#202124;color:white}
+input[type=color]{width:42px;height:38px;border:0;background:none}input[type=range]{width:100px}
+main{max-width:1100px;margin:auto;padding:0 12px 24px}.canvaswrap{background:white;border-radius:14px;padding:10px;box-shadow:0 2px 10px #0001;overflow:auto}
+canvas{display:block;width:100%;height:auto;touch-action:none;background:white;border:1px solid #eee;border-radius:5px}
+@media(max-width:500px){h1{font-size:19px}.tools{gap:6px}button{padding:8px;font-size:14px}}
+</style>
+</head>
+<body>
+<header><div><h1>🎨 4321 Paint</h1><small>Dibuja, crea y guarda tus ideas</small></div><button id="save">Guardar PNG</button></header>
+<main>
+<div class="tools">
+<button data-tool="pen" class="active">✏️ Lápiz</button><button data-tool="eraser">⌫ Borrador</button><button data-tool="line">╱ Línea</button><button data-tool="rect">▭ Rectángulo</button><button data-tool="circle">◯ Círculo</button>
+<label>Color <input id="color" type="color" value="#222222"></label>
+<label>Grosor <input id="size" type="range" min="1" max="40" value="5"></label>
+<button id="undo">↶ Deshacer</button><button id="clear">Limpiar</button>
+<select id="template" aria-label="Plantillas"><option value="">Plantillas…</option><option value="blank">En blanco</option><option value="grid">Cuadrícula</option><option value="poster">Póster</option><option value="color">Para colorear</option></select>
+</div>
+<div class="canvaswrap"><canvas id="canvas" width="1200" height="850"></canvas></div>
+</main>
+<script>
+const c=document.getElementById('canvas'),ctx=c.getContext('2d'),color=document.getElementById('color'),size=document.getElementById('size');
+let tool='pen',drawing=false,start=null,snapshot=null,history=[];
+function saveHistory(){history.push(c.toDataURL());if(history.length>30)history.shift()}
+function restore(url){let im=new Image();im.onload=()=>{ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height)};im.src=url}
+ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);saveHistory();
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('active',x===b))});
+function pos(e){let r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
+function shape(a,b){ctx.beginPath();if(tool==='line'){ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}else if(tool==='rect'){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)}else if(tool==='circle'){let dx=b.x-a.x,dy=b.y-a.y;ctx.ellipse(a.x,a.y,Math.abs(dx),Math.abs(dy),0,0,Math.PI*2);ctx.stroke()}}
+c.addEventListener('pointerdown',e=>{e.preventDefault();c.setPointerCapture(e.pointerId);drawing=true;start=pos(e);snapshot=ctx.getImageData(0,0,c.width,c.height);ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=size.value;ctx.strokeStyle=tool==='eraser'?'#fff':color.value;if(tool==='pen'||tool==='eraser'){ctx.beginPath();ctx.moveTo(start.x,start.y)}});
+c.addEventListener('pointermove',e=>{if(!drawing)return;let p=pos(e);if(tool==='pen'||tool==='eraser'){ctx.lineTo(p.x,p.y);ctx.stroke()}else{ctx.putImageData(snapshot,0,0);ctx.lineWidth=size.value;ctx.strokeStyle=color.value;shape(start,p)}});
+function finish(){if(!drawing)return;drawing=false;saveHistory()}
+c.addEventListener('pointerup',finish);c.addEventListener('pointercancel',finish);
+document.getElementById('undo').onclick=()=>{if(history.length>1){history.pop();restore(history[history.length-1])}};
+document.getElementById('clear').onclick=()=>{saveHistory();ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);saveHistory()};
+document.getElementById('save').onclick=()=>{let a=document.createElement('a');a.download='4321-paint.png';a.href=c.toDataURL('image/png');a.click()};
+document.getElementById('template').onchange=e=>{let v=e.target.value;ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle='#d9d9d9';ctx.lineWidth=2;if(v==='grid'){for(let x=0;x<c.width;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c.height);ctx.stroke()}for(let y=0;y<c.height;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c.width,y);ctx.stroke()}}if(v==='poster'){ctx.strokeStyle='#222';ctx.lineWidth=8;ctx.strokeRect(50,50,1100,750);ctx.font='bold 72px Arial';ctx.textAlign='center';ctx.fillStyle='#222';ctx.fillText('MI PÓSTER',600,160);ctx.font='32px Arial';ctx.fillText('Escribe tu idea aquí',600,220)}if(v==='color'){ctx.strokeStyle='#222';ctx.lineWidth=8;ctx.beginPath();ctx.arc(600,400,220,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(520,350,25,0,Math.PI*2);ctx.arc(680,350,25,0,Math.PI*2);ctx.stroke();ctx.beginPath();ctx.arc(600,430,100,0,Math.PI);ctx.stroke()}saveHistory();e.target.value=''};
+</script>
+</body></html>
